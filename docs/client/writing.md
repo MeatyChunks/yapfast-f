@@ -61,7 +61,8 @@ were. Starting an edit gives the field the keys and scrolls the row into
 view. Message fields grow with their text up to half the available window
 height. When text overflows, a scrollbar inside the field shows its position,
 and the thumb, wheel or touchpad can scroll it. A wheel notch scrolls the
-field over several frames, and small touchpad movements accumulate. The
+field over several frames (or jumps immediately by the configured wheel lines
+when Smooth scrolling is off), and small touchpad movements accumulate. The
 field keeps vertical wheel input at its ends. Dragging a selection past the top or bottom edge
 scrolls faster the farther the pointer moves, while extending the selection.
 Enter saves (the core asks whether to delete a message emptied), and Escape cancels.

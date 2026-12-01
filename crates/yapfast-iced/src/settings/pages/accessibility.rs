@@ -64,6 +64,7 @@ impl<'a> Page<'a> {
             .iter()
             .position(|&speed| speed == layout.prefs.scroll_speed())
             .unwrap_or(1);
+        let smooth_scrolling = layout.prefs.smooth_scrolling();
         let reduced = layout.reduced_motion();
         let sync = layout.sync_reduced_motion;
         let animate = ANIMATES
@@ -102,6 +103,15 @@ impl<'a> Page<'a> {
                     scroll_speed,
                     |index| pref(Pref::ScrollSpeed(index)),
                 ),
+                switch(
+                    "Smooth scrolling",
+                    smooth_scrolling,
+                    Some(pref(Pref::SmoothScrolling(!smooth_scrolling))),
+                )
+                .description(
+                    "Animate mouse wheel scrolling over a moment. Off, each notch jumps immediately.",
+                )
+                .view(self.cx.look),
             ]),
             form::rule(theme),
             form::group([

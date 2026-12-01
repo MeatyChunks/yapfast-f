@@ -296,6 +296,7 @@ impl App {
         // times on the clock Messages chose; the games named by hand.
         layout.voice.apply();
         layout.prefs.apply_clock();
+        crate::widgets::flick::set_wheel_scroll(crate::desktop::wheel_scroll());
         yapfast_core::discord::set_custom_games(&layout.prefs.game_executables);
         layout.prefs.apply_blocked_games();
         client.share_typing = layout.prefs.share_typing.unwrap_or(true);

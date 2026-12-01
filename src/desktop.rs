@@ -381,6 +381,26 @@ impl yapfast_iced::Desktop for Shell {
         Some(crate::color_scheme::changes())
     }
 
+    fn wheel_scroll_lines(&self) -> Option<u32> {
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{
+                SPI_GETWHEELSCROLLLINES, SystemParametersInfoW,
+            };
+            let mut lines: u32 = 0;
+            // SAFETY: SPI_GETWHEELSCROLLLINES writes one UINT (`u32`) to the
+            // pointer, which points at `lines` for the call.
+            let read = unsafe {
+                SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, (&raw mut lines).cast(), 0)
+            };
+            (read != 0).then_some(lines)
+        }
+        #[cfg(not(windows))]
+        {
+            None
+        }
+    }
+
     fn paste_reader(&self) -> Option<yapfast_iced::PasteReader> {
         let pasted = self.pasted.clone();
         Some(Box::new(move || pasted_files(&pasted)))

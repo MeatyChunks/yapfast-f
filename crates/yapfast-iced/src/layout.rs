@@ -268,6 +268,7 @@ pub struct Prefs {
     pub text_size: Option<i32>,
     pub chat_text_size: Option<u8>,
     pub scroll_speed: Option<u16>,
+    pub smooth_scrolling: Option<bool>,
     pub link_previews: Option<bool>,
     pub boost_gems: Option<bool>,
     pub reply_ping: Option<bool>,
@@ -445,6 +446,10 @@ impl Prefs {
         self.scroll_speed
             .filter(|speed| SCROLL_SPEEDS.contains(speed))
             .unwrap_or(100)
+    }
+
+    pub fn smooth_scrolling(&self) -> bool {
+        self.smooth_scrolling.unwrap_or(true)
     }
 
     /// Messages' text size in pixels: the one chosen, at the nearest size

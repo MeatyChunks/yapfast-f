@@ -320,6 +320,12 @@ pub trait Desktop: Send + Sync {
     fn color_schemes(&self) -> Option<ColorSchemes> {
         None
     }
+    /// How many lines a mouse wheel notch scrolls as the system sets it
+    /// (Windows's `SPI_GETWHEELSCROLLLINES`, where `u32::MAX` means a full
+    /// screen at a time). None elsewhere.
+    fn wheel_scroll_lines(&self) -> Option<u32> {
+        None
+    }
     /// Gives back memory freed with the window.
     fn release_memory(&self) {}
     fn updates(&self) -> Option<&dyn Updates> {
@@ -379,5 +385,16 @@ pub(crate) fn desktop() -> &'static dyn Desktop {
     match DESKTOP.get() {
         Some(desktop) => desktop.as_ref(),
         None => &Nothing,
+    }
+}
+
+/// How far a mouse wheel notch scrolls when smooth scrolling is off, from
+/// the desktop's setting (or three lines where it doesn't say).
+pub(crate) fn wheel_scroll() -> crate::widgets::flick::WheelScroll {
+    use crate::widgets::flick::{DEFAULT_WHEEL_LINES, WheelScroll};
+    match desktop().wheel_scroll_lines() {
+        Some(u32::MAX) => WheelScroll::Page,
+        Some(lines) => WheelScroll::Lines(lines),
+        None => WheelScroll::Lines(DEFAULT_WHEEL_LINES),
     }
 }

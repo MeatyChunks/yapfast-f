@@ -227,6 +227,7 @@ impl App {
                 self.focus_changed(focused);
                 crate::call::stage::place_videos(self);
                 if focused {
+                    crate::widgets::flick::set_wheel_scroll(crate::desktop::wheel_scroll());
                     // The desktop's reduced motion may have changed while
                     // Yapfast was in the background.
                     let motion = if self.layout.sync_reduced_motion {

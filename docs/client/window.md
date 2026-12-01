@@ -231,7 +231,12 @@ own, which a stream hands to the event loop as messages; nothing polls.
   px over 180 ms, fast at first and slowing on Flutter's power curve; a
   notch while one moves adds what was left of it; a wheel spun past 12
   notches a second scrolls each notch farther, in proportion, at most six
-  times, its recent notches weighing less by e every 200 ms. Touchpad
+  times, its recent notches weighing less by e every 200 ms. With
+  Accessibility's Smooth scrolling off, each wheel notch jumps immediately
+  without easing or acceleration, by Windows's `SPI_GETWHEELSCROLLLINES`
+  lines (`Desktop::wheel_scroll_lines`, 20 px a line, capped at a viewport,
+  or a full viewport when Windows is set to one screen at a time; read at
+  start and as the window takes focus, three lines elsewhere). Touchpad
   pixel events move the list by their full delta at the current scale,
   starting with the first event. The list stops when the pixel events
   stop. A zero-delta release event leaves it where it is. What's inside

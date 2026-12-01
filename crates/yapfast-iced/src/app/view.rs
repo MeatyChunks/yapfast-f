@@ -29,6 +29,7 @@ impl App {
         crate::widgets::flick::set_scroll_speed(
             f32::from(self.layout.prefs.scroll_speed()) / 100.0,
         );
+        crate::widgets::flick::set_smooth_scroll(self.layout.prefs.smooth_scrolling());
         // Whatever this returns, what it no longer shows goes at its end.
         let _viewing = self.win.pictures.view();
         if !crate::signin::workspace(self) {

@@ -13,6 +13,10 @@ use iced::{Point, Vector};
 
 /// How far a wheel's notch scrolls (Slint's winit backend's).
 pub const WHEEL_NOTCH: f32 = 60.0;
+/// Lines a mouse wheel notch scrolls when the platform doesn't specify one.
+pub const DEFAULT_WHEEL_LINES: u32 = 3;
+/// One line of wheel scroll in view pixels (`WHEEL_NOTCH` at 3 lines).
+pub const WHEEL_LINE: f32 = WHEEL_NOTCH / DEFAULT_WHEEL_LINES as f32;
 /// How long a notch's move takes.
 pub const WHEEL_DURATION: Duration = Duration::from_millis(180);
 /// Notches a second past which each notch scrolls farther, in proportion.
@@ -28,15 +32,61 @@ const SCROLL_FILTER: Duration = Duration::from_millis(800);
 /// How far, squared, the pointer may move and still count as put.
 const FILTER_DISTANCE_SQUARED: f32 = 4.0;
 
+/// How far a mouse wheel notch scrolls when smooth scrolling is off: a number
+/// of lines (as Windows's `SPI_GETWHEELSCROLLLINES` sets it), or a full screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WheelScroll {
+    Lines(u32),
+    Page,
+}
+
+impl Default for WheelScroll {
+    fn default() -> Self {
+        Self::Lines(DEFAULT_WHEEL_LINES)
+    }
+}
+
 thread_local! {
     /// How far the wheel and the touchpad scroll, as a multiple of their
     /// own distance: Settings → Accessibility's Scroll Speed.
     static SCROLL_SPEED: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
+    /// Whether mouse wheel notches animate over [`WHEEL_DURATION`] and
+    /// accelerate when spun fast: Settings → Accessibility's Smooth scrolling.
+    static SMOOTH_SCROLL: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// How far one wheel notch scrolls when smooth scrolling is off.
+    static WHEEL_SCROLL: std::cell::Cell<WheelScroll> =
+        const { std::cell::Cell::new(WheelScroll::Lines(DEFAULT_WHEEL_LINES)) };
 }
 
 /// The window's scroll distance multiplier, set on its UI thread.
 pub fn set_scroll_speed(multiplier: f32) {
     SCROLL_SPEED.set(multiplier);
+}
+
+/// Whether mouse wheel notches animate smoothly, set on the UI thread.
+pub fn set_smooth_scroll(on: bool) {
+    SMOOTH_SCROLL.set(on);
+}
+
+/// How far a wheel notch scrolls when smooth scrolling is off, set on the UI
+/// thread (from Windows's `SPI_GETWHEELSCROLLLINES`, or three lines elsewhere).
+pub fn set_wheel_scroll(scroll: WheelScroll) {
+    WHEEL_SCROLL.set(scroll);
+}
+
+/// Pixels one wheel notch scrolls along an axis with `line`-tall rows and a
+/// `page`-tall viewport.
+pub fn wheel_step(line: f32, page: f32) -> f32 {
+    if SMOOTH_SCROLL.get() {
+        return DEFAULT_WHEEL_LINES as f32 * line;
+    }
+    match WHEEL_SCROLL.get() {
+        WheelScroll::Lines(lines) => {
+            let step = lines as f32 * line;
+            if page > 0.0 { step.min(page) } else { step }
+        }
+        WheelScroll::Page => page,
+    }
 }
 
 /// How far a list is scrolled on one axis, and the farthest it goes
@@ -197,10 +247,19 @@ impl Flick {
         })
     }
 
-    /// Animates a mouse wheel notch, carrying over the distance still queued.
+    /// Animates a mouse wheel notch, carrying over the distance still queued,
+    /// or jumps straight by the notch's distance when smooth scrolling is off.
     pub fn wheel(&mut self, now: Instant, delta: Vector, at: Point, rooms: Rooms) -> Outcome {
         if !allowed(delta, rooms) {
             return Outcome::IGNORED;
+        }
+        if !SMOOTH_SCROLL.get() {
+            self.stop();
+            self.notches = None;
+            self.last_scroll = Some((now, at, ScrollKind::Wheel));
+            let delta = delta * SCROLL_SPEED.get();
+            let moved = Vector::new(rooms.x.moved(delta.x), rooms.y.moved(delta.y));
+            return Outcome { taken: true, moved };
         }
         let mut delta = self.accelerate(now, delta) * SCROLL_SPEED.get();
         let moved = self.frame(now, rooms);
@@ -451,5 +510,44 @@ mod tests {
         assert!(flick.intercepts(now, delta, AT, rooms(2.0), kind));
         flick.end_touchpad();
         assert!(!flick.intercepts(now, delta, AT, rooms(2.0), kind));
+    }
+
+    #[test]
+    fn smooth_scrolling_off_jumps_immediately_without_acceleration() {
+        let start = Instant::now();
+        let mut flick = Flick::default();
+        set_smooth_scroll(false);
+        let first = flick.wheel(start, Vector::new(0.0, 100.0), AT, rooms(0.0));
+        let fast = flick.wheel(start + ms(10), Vector::new(0.0, 100.0), AT, rooms(100.0));
+        let moving = flick.moving();
+        set_smooth_scroll(true);
+
+        assert!(first.taken);
+        assert_eq!(first.moved, Vector::new(0.0, 100.0));
+        assert!(fast.taken);
+        assert_eq!(fast.moved, Vector::new(0.0, 100.0));
+        assert!(!moving);
+    }
+
+    #[test]
+    fn wheel_step_uses_configured_lines_or_page_when_smooth_scrolling_is_off() {
+        set_smooth_scroll(false);
+        set_wheel_scroll(WheelScroll::Lines(5));
+        let five = wheel_step(WHEEL_LINE, 400.0);
+        set_wheel_scroll(WheelScroll::Lines(0));
+        let zero = wheel_step(WHEEL_LINE, 400.0);
+        set_wheel_scroll(WheelScroll::Lines(50));
+        let clamped = wheel_step(WHEEL_LINE, 400.0);
+        set_wheel_scroll(WheelScroll::Page);
+        let page = wheel_step(WHEEL_LINE, 400.0);
+        set_smooth_scroll(true);
+        let smooth = wheel_step(WHEEL_LINE, 400.0);
+        set_wheel_scroll(WheelScroll::default());
+
+        assert_eq!(five, 5.0 * WHEEL_LINE);
+        assert_eq!(zero, 0.0);
+        assert_eq!(clamped, 400.0);
+        assert_eq!(page, 400.0);
+        assert_eq!(smooth, WHEEL_NOTCH);
     }
 }

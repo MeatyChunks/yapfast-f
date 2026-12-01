@@ -102,7 +102,11 @@ recording. Each change is kept at once in
   from `text_size`. Then Scroll Speed, which Discord's client hasn't: how
   far the mouse wheel or touchpad moves lists and message fields, 50% to
   300% (`flick::set_scroll_speed`), 100% by default and kept as
-  `scroll_speed`. Then Reduced Motion: Enable Reduced Motion, the
+  `scroll_speed`, and Smooth scrolling (`flick::set_smooth_scroll`, on by
+  default and kept as `smooth_scrolling`), which when off jumps each mouse
+  wheel notch straight by Windows's wheel scroll lines (or a full screen
+  when set to one screen at a time; three lines elsewhere) without easing
+  or spin acceleration. Then Reduced Motion: Enable Reduced Motion, the
   `reduce_motion` the Themes page's switch keeps too, which skips the
   brief crossfade when applying a different theme and stills installed
   themes' animations, effects, hover motion and transitions

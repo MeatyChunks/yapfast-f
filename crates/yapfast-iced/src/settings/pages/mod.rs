@@ -52,6 +52,7 @@ pub enum Pref {
     Animate(usize),
     ReducedMotion(bool),
     ScrollSpeed(usize),
+    SmoothScrolling(bool),
     SyncReducedMotion(bool),
     LinkPreviews(bool),
     CollapseLong(bool),
@@ -220,6 +221,10 @@ impl Settings {
                     prefs.scroll_speed = Some(speed);
                     cx.keep("scroll_speed", speed);
                 }
+            }
+            Pref::SmoothScrolling(on) => {
+                prefs.smooth_scrolling = Some(on);
+                cx.keep("smooth_scrolling", on);
             }
             Pref::ReducedMotion(on) => accessibility::choose_reduced_motion(cx, on),
             Pref::SyncReducedMotion(on) => accessibility::sync_reduced_motion(cx, on),

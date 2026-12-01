@@ -1308,7 +1308,10 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Field<'_, M> {
                         let by = Vector::new(0.0, -y / crate::widgets::pixel_scale());
                         state.wheel.touchpad(now, by, pointer, rooms).moved
                     } else {
-                        let by = Vector::new(0.0, -y * 3.0 * self.line);
+                        let by = Vector::new(
+                            0.0,
+                            -y * crate::widgets::flick::wheel_step(self.line, bounds.height),
+                        );
                         state.wheel.wheel(now, by, pointer, rooms).moved
                     };
                     if self.wheel_step(&mut inner, state, moved.y) || state.wheel.moving() {

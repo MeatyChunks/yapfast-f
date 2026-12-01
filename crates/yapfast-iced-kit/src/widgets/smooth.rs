@@ -19,7 +19,7 @@ use std::{
 };
 
 use iced::{
-    Border, Element, Length, Point, Rectangle, Vector,
+    Border, Element, Length, Point, Rectangle, Size, Vector,
     advanced::{
         Shell, mouse, renderer,
         widget::{Id, Operation, operation},
@@ -180,15 +180,23 @@ pub struct SmoothState {
 
 /// How far a wheel event moves the view, down and right positive, in the
 /// view's pixels; with Shift, down becomes across.
-fn view_delta(delta: mouse::ScrollDelta, shift: bool) -> Vector {
-    let delta = match delta {
-        mouse::ScrollDelta::Lines { x, y } => Vector::new(x, y) * -flick::WHEEL_NOTCH,
-        mouse::ScrollDelta::Pixels { x, y } => Vector::new(x, y) * (-1.0 / pixel_scale()),
-    };
-    if shift {
-        Vector::new(delta.y, delta.x)
-    } else {
-        delta
+fn view_delta(delta: mouse::ScrollDelta, shift: bool, viewport: Size) -> Vector {
+    match delta {
+        mouse::ScrollDelta::Lines { x, y } => {
+            let (x, y) = if shift { (y, x) } else { (x, y) };
+            Vector::new(
+                x * -flick::wheel_step(flick::WHEEL_LINE, viewport.width),
+                y * -flick::wheel_step(flick::WHEEL_LINE, viewport.height),
+            )
+        }
+        mouse::ScrollDelta::Pixels { x, y } => {
+            let delta = Vector::new(x, y) * (-1.0 / pixel_scale());
+            if shift {
+                Vector::new(delta.y, delta.x)
+            } else {
+                delta
+            }
+        }
     }
 }
 
@@ -245,7 +253,7 @@ impl<M> Smooth<M> {
             child.update(shell);
             return;
         }
-        let by = view_delta(delta, state.shift);
+        let by = view_delta(delta, state.shift, at.bounds.size());
         if by == Vector::ZERO {
             child.update(shell);
             return;
@@ -739,7 +747,7 @@ impl<M> Hooks<M> for Claim {
             mouse::Cursor::Available(at) | mouse::Cursor::Levitating(at) => at,
             mouse::Cursor::Unavailable => return,
         };
-        let delta = view_delta(*delta, state.shift);
+        let delta = view_delta(*delta, state.shift, at.viewport.size());
         let (content, shown) = (at.bounds, at.viewport);
         let along = (delta.y != 0.0 && content.height > shown.height + 0.5)
             || (delta.x != 0.0 && content.width > shown.width + 0.5);
@@ -882,5 +890,35 @@ mod tests {
         let seen = offsets(ui);
         assert_eq!(seen.len(), 1, "no move after the press: {seen:?}");
         assert!(seen[0] < flick::WHEEL_NOTCH, "{seen:?}");
+    }
+
+    #[test]
+    fn smooth_scrolling_off_jumps_by_configured_wheel_lines_and_page() {
+        let mut ui = Simulator::with_size(Settings::default(), Size::new(300.0, 400.0), list());
+        ui.point_at(Point::new(150.0, 200.0));
+        let start = Instant::now();
+        flick::set_smooth_scroll(false);
+        flick::set_wheel_scroll(flick::WheelScroll::Lines(5));
+        ui.simulate([
+            Event::Mouse(mouse::Event::WheelScrolled {
+                delta: mouse::ScrollDelta::Lines { x: 0.0, y: -1.0 },
+            }),
+            frame(start + Duration::from_millis(16)),
+            frame(start + Duration::from_millis(100)),
+        ]);
+        flick::set_wheel_scroll(flick::WheelScroll::Page);
+        ui.simulate([
+            Event::Mouse(mouse::Event::WheelScrolled {
+                delta: mouse::ScrollDelta::Lines { x: 0.0, y: -1.0 },
+            }),
+            frame(start + Duration::from_millis(116)),
+        ]);
+        flick::set_smooth_scroll(true);
+        flick::set_wheel_scroll(flick::WheelScroll::default());
+
+        assert_eq!(
+            offsets(ui),
+            [5.0 * flick::WHEEL_LINE, 5.0 * flick::WHEEL_LINE + 400.0]
+        );
     }
 }

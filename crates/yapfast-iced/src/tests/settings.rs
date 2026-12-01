@@ -2093,6 +2093,20 @@ fn accessibility_keeps_scroll_speed() {
     assert_eq!(start(&folder, true).layout.prefs.scroll_speed(), 300);
 }
 
+#[test]
+fn accessibility_keeps_smooth_scrolling() {
+    let (mut app, folder) = preview();
+    assert!(app.layout.prefs.smooth_scrolling());
+    open(&mut app, Section::Accessibility);
+    interact(&mut app, |ui| {
+        ui.click("Smooth scrolling")
+            .expect("the smooth scrolling switch");
+    });
+    assert!(!app.layout.prefs.smooth_scrolling());
+    assert_eq!(stored(&folder)["smooth_scrolling"], false);
+    assert!(!start(&folder, true).layout.prefs.smooth_scrolling());
+}
+
 /// Enable Reduced Motion stills GIFs, emoji and stickers as Discord's
 /// client does, until they're chosen again; off, they play as chosen.
 /// Synced to the desktop, the desktop's wish decides, and unsyncing keeps
